@@ -1,0 +1,263 @@
+<Page
+    x:Class="MCPManager.App.Views.Pages.KnowledgeBasesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Knowledge Bases">
+
+    <Grid Margin="24,16,24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <TextBlock Text="Knowledge Bases" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock
+                    Text="Manage SQL Server 2026 vector knowledge bases and their local MCP endpoints."
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Margin="0,2,0,0" />
+            </StackPanel>
+
+            <ui:Button
+                Grid.Column="1"
+                Content="Sync Counts"
+                Icon="{ui:SymbolIcon ArrowSync24}"
+                Command="{Binding RefreshCountsFromSqlCommand}"
+                Margin="0,0,10,0"
+                VerticalAlignment="Center" />
+
+            <ui:Button
+                Grid.Column="2"
+                Content="NewKnowledgeBase"
+                Icon="{ui:SymbolIcon Add24}"
+                Appearance="Primary"
+                Command="{Binding OpenNewKnowledgeBaseCommand}"
+                VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Master MCP Endpoint Banner -->
+        <Border
+            Grid.Row="1"
+            CornerRadius="8"
+            Padding="14,12"
+            Margin="0,0,0,14"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Globe24" Margin="0,0,8,0" />
+                        <TextBlock Text="Master MCP Endpoint (All Active Knowledge Bases)" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock
+                        Text="{Binding MasterMcpUrl}"
+                        FontFamily="Consolas"
+                        FontSize="13"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Margin="0,4,0,0" />
+                </StackPanel>
+
+                <ui:Button
+                    Grid.Column="1"
+                    Content="Copy Master URL"
+                    Icon="{ui:SymbolIcon Copy24}"
+                    Command="{Binding CopyMasterUrlCommand}"
+                    VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Search filter -->
+        <ui:TextBox
+            Grid.Row="2"
+            Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+            PlaceholderText="Filter knowledge bases by name, SQL database, slug, or description..."
+            Icon="{ui:SymbolIcon Search24}"
+            Margin="0,0,0,14" />
+
+        <!-- Empty State -->
+        <Border
+            Grid.Row="3"
+            Visibility="{Binding KnowledgeBases.Count, Converter={StaticResource ZeroToVisibilityConverter}}"
+            CornerRadius="10"
+            Padding="32"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1">
+            <StackPanel HorizontalAlignment="Center" MaxWidth="420">
+                <ui:SymbolIcon Symbol="Database24" FontSize="38" HorizontalAlignment="Center" Margin="0,0,0,12" />
+                <TextBlock Text="No Knowledge Bases Yet" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock
+                    Text="Click 'NewKnowledgeBase' to create a SQL Server 2026 vector database, upload Markdown (.md) files, and expose a local MCP URL."
+                    TextAlignment="Center"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Margin="0,8,0,18" />
+                <ui:Button
+                    Content="Create First Knowledge Base"
+                    Appearance="Primary"
+                    HorizontalAlignment="Center"
+                    Command="{Binding OpenNewKnowledgeBaseCommand}" />
+            </StackPanel>
+        </Border>
+
+        <!-- KB List -->
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding KnowledgeBases}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border
+                            CornerRadius="8"
+                            Padding="16"
+                            Margin="0,0,0,12"
+                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Top Row: Title + DB + Toggle -->
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <Border
+                                                CornerRadius="4"
+                                                Padding="7,2"
+                                                Margin="10,0,0,0"
+                                                Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                VerticalAlignment="Center">
+                                                <TextBlock FontSize="11.5" FontFamily="Consolas">
+                                                    <Run Text="DB: " />
+                                                    <Run Text="{Binding DatabaseName, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </Border>
+                                            <Border
+                                                CornerRadius="4"
+                                                Padding="7,2"
+                                                Margin="6,0,0,0"
+                                                Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                VerticalAlignment="Center">
+                                                <TextBlock FontSize="11.5">
+                                                    <Run Text="{Binding ChunkCount, Mode=OneWay}" />
+                                                    <Run Text=" chunks" />
+                                                </TextBlock>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <TextBlock
+                                            Text="{Binding Description}"
+                                            TextWrapping="Wrap"
+                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            Margin="0,6,0,0" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                        <ui:ToggleSwitch
+                                            IsChecked="{Binding IsActive, Mode=TwoWay}"
+                                            OffContent="Disabled"
+                                            OnContent="Active" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Middle Row: Dedicated Per-KB MCP URL -->
+                                <Border
+                                    Grid.Row="1"
+                                    Margin="0,12,0,12"
+                                    Padding="10,7"
+                                    CornerRadius="6"
+                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Dedicated MCP URL:" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{Binding PerKbMcpUrl}"
+                                            FontFamily="Consolas"
+                                            FontSize="12"
+                                            VerticalAlignment="Center"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <ui:Button
+                                            Grid.Column="2"
+                                            Content="Copy URL"
+                                            Icon="{ui:SymbolIcon Copy24}"
+                                            Padding="8,4"
+                                            FontSize="12"
+                                            Command="{Binding DataContext.CopyPerKbUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                            CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Bottom Row: Management Actions -->
+                                <WrapPanel Grid.Row="2" Orientation="Horizontal">
+                                    <ui:Button
+                                        Content="Add .md"
+                                        Icon="{ui:SymbolIcon DocumentAdd24}"
+                                        Margin="0,0,8,4"
+                                        Command="{Binding DataContext.AddMarkdownCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}" />
+                                    <ui:Button
+                                        Content="Search"
+                                        Icon="{ui:SymbolIcon Search24}"
+                                        Margin="0,0,8,4"
+                                        Command="{Binding DataContext.SearchInKnowledgeBaseCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}" />
+                                    <ui:Button
+                                        Content="Edit Info"
+                                        Icon="{ui:SymbolIcon Edit24}"
+                                        Margin="0,0,8,4"
+                                        Command="{Binding DataContext.EditKnowledgeBaseCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}" />
+                                    <ui:Button
+                                        Content="Clear Chunks"
+                                        Icon="{ui:SymbolIcon Broom24}"
+                                        Margin="0,0,8,4"
+                                        Command="{Binding DataContext.ClearChunksCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}" />
+                                    <ui:Button
+                                        Content="Delete"
+                                        Appearance="Danger"
+                                        Icon="{ui:SymbolIcon Delete24}"
+                                        Margin="0,0,0,4"
+                                        Command="{Binding DataContext.DeleteKnowledgeBaseCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        CommandParameter="{Binding}" />
+                                </WrapPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</Page>

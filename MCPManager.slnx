@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MCPManager.App/MCPManager.App.csproj" />
+    <Project Path="src/MCPManager.Core/MCPManager.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MCPManager.Tests/MCPManager.Tests.csproj" />
+  </Folder>
+</Solution>

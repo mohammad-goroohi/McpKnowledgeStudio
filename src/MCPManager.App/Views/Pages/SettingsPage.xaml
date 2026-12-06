@@ -1,0 +1,175 @@
+<Page
+    x:Class="MCPManager.App.Views.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Settings">
+
+    <ScrollViewer Padding="24,16,24,24" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock
+                Text="Configure SQL Server 2026 connection, local MCP HTTP port, and multilingual ONNX embedding model."
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                Margin="0,2,0,18" />
+
+            <!-- SQL Server 2026 Section -->
+            <Border
+                CornerRadius="8"
+                Padding="18"
+                Margin="0,0,0,16"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="SQL Server 2026 Connection" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Server Host / Instance" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ui:TextBox Text="{Binding SqlServerHost, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="e.g., localhost or .\SQLEXPRESS" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Port (optional)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ui:TextBox Text="{Binding SqlServerPortText, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="1433" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Authentication" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <RadioButton Content="Windows Authentication" IsChecked="{Binding UseWindowsAuth}" Margin="0,0,20,0" />
+                        <RadioButton Content="SQL Server Login" IsChecked="{Binding UseSqlLogin}" />
+                    </StackPanel>
+
+                    <Grid Visibility="{Binding UseSqlLogin, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Username" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ui:TextBox Text="{Binding SqlUsername, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Password (encrypted with Windows DPAPI)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ui:PasswordBox x:Name="SqlPasswordBox" PasswordChanged="SqlPasswordBox_PasswordChanged" />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox
+                        Content="Trust Server Certificate"
+                        IsChecked="{Binding TrustServerCertificate}"
+                        Margin="0,0,0,12" />
+
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Button
+                            Content="Test SQL Connection"
+                            Icon="{ui:SymbolIcon PlugConnected24}"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                            Command="{Binding TestConnectionCommand}" />
+                        <TextBlock
+                            Text="{Binding ConnectionTestResult}"
+                            VerticalAlignment="Center"
+                            Margin="12,0,0,0"
+                            TextWrapping="Wrap"
+                            MaxWidth="460"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- MCP & Application Section -->
+            <Border
+                CornerRadius="8"
+                Padding="18"
+                Margin="0,0,0,16"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="MCP Server &amp; Behavior" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Local MCP Port" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ui:NumberBox Value="{Binding McpPort, Mode=TwoWay}" Minimum="1024" Maximum="65535" SpinButtonPlacementMode="Compact" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Default Top-K Search Results" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ui:NumberBox Value="{Binding DefaultTopK, Mode=TwoWay}" Minimum="1" Maximum="20" SpinButtonPlacementMode="Compact" />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox Content="Auto-start MCP server when application launches" IsChecked="{Binding AutoStartMcpServer}" Margin="0,0,0,8" />
+                    <CheckBox Content="Minimize to System Tray when closing window" IsChecked="{Binding MinimizeToTrayOnClose}" Margin="0,0,0,8" />
+                    <CheckBox Content="Use Dark Fluent Theme" IsChecked="{Binding UseDarkTheme}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Local ONNX Model Section -->
+            <Border
+                CornerRadius="8"
+                Padding="18"
+                Margin="0,0,0,18"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="Local Multilingual ONNX Embedding Model (English + Persian)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock
+                        Text="Uses Xenova/multilingual-e5-small (384 dimensions). Auto-downloads on first use or loads from a custom local folder."
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        Margin="0,0,0,12" />
+
+                    <TextBlock Text="Custom Local Model Directory (optional)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox
+                            Text="{Binding CustomModelDirectory, UpdateSourceTrigger=PropertyChanged}"
+                            PlaceholderText="Leave empty to use auto-cached default model"
+                            Margin="0,0,8,0" />
+                        <ui:Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseCustomModelFolderCommand}" Margin="0,0,8,0" />
+                        <ui:Button Grid.Column="2" Content="Use Default" Appearance="Secondary" Command="{Binding ResetDefaultModelFolderCommand}" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding ModelStatusInfo}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                    <ProgressBar Value="{Binding ModelDownloadProgress}" Minimum="0" Maximum="100" Height="6" Margin="0,0,0,12" />
+
+                    <ui:Button
+                        Content="Download / Verify Local Model Now"
+                        Icon="{ui:SymbolIcon ArrowDownload24}"
+                        HorizontalAlignment="Left"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                        Command="{Binding DownloadOrLoadModelCommand}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Save Button -->
+            <ui:Button
+                Content="Save All Settings"
+                Icon="{ui:SymbolIcon Save24}"
+                Appearance="Primary"
+                IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                Command="{Binding SaveSettingsCommand}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

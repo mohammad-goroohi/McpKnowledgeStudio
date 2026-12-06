@@ -1,0 +1,45 @@
+## .NET / Visual Studio / Build artifacts
+bin/
+obj/
+out/
+publish/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+*.nupkg
+*.snupkg
+*.vsidx
+project.lock.json
+project.fragment.lock.json
+
+## JetBrains Rider
+.idea/
+*.sln.iml
+
+## VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+## Logs, Crash Dumps, Local Databases & Models
+*.log
+*.dmp
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.onnx
+/models/
+
+## OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
