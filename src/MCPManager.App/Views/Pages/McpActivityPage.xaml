@@ -66,10 +66,18 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="175" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="155" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Method 2: Dedicated Per-KB MCP URLs" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8" />
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <TextBlock Text="Method 2: Dedicated Per-KB MCP URLs" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock
+                        Grid.Row="1"
+                        Text="{Binding NetworkBindSummary}"
+                        FontSize="11.5"
+                        TextWrapping="Wrap"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Margin="0,4,0,8" />
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding PerKbEndpoints}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -78,32 +86,58 @@
                                         Padding="8"
                                         Margin="0,0,0,6"
                                         Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" />
-                                                <TextBlock Text="{Binding Url}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                            </StackPanel>
-                                            <ui:Button
-                                                Grid.Column="1"
-                                                Icon="{ui:SymbolIcon Copy24}"
-                                                ToolTip="Copy URL"
-                                                Padding="6,4"
-                                                Margin="6,0"
-                                                Command="{Binding DataContext.CopyPerKbUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                CommandParameter="{Binding}" />
-                                            <ui:Button
-                                                Grid.Column="2"
-                                                Icon="{ui:SymbolIcon Code24}"
-                                                ToolTip="Copy JSON Config"
-                                                Padding="6,4"
-                                                Command="{Binding DataContext.CopyPerKbConfigCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                                CommandParameter="{Binding}" />
-                                        </Grid>
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" />
+                                                    <TextBlock Text="{Binding Url}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </StackPanel>
+                                                <ui:Button
+                                                    Grid.Column="1"
+                                                    Icon="{ui:SymbolIcon Copy24}"
+                                                    ToolTip="Copy Localhost URL"
+                                                    Padding="6,4"
+                                                    Margin="6,0"
+                                                    Command="{Binding DataContext.CopyPerKbUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                    CommandParameter="{Binding}" />
+                                                <ui:Button
+                                                    Grid.Column="2"
+                                                    Icon="{ui:SymbolIcon Code24}"
+                                                    ToolTip="Copy Localhost JSON Config"
+                                                    Padding="6,4"
+                                                    Command="{Binding DataContext.CopyPerKbConfigCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                    CommandParameter="{Binding}" />
+                                            </Grid>
+
+                                            <Grid Margin="0,6,0,0" Visibility="{Binding HasNetworkUrl, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding NetworkUrl}" FontFamily="Consolas" FontSize="11.5" Foreground="#FF10B981" VerticalAlignment="Center" />
+                                                <ui:Button
+                                                    Grid.Column="1"
+                                                    Icon="{ui:SymbolIcon Share24}"
+                                                    ToolTip="Copy Network IP URL"
+                                                    Padding="6,4"
+                                                    Margin="6,0"
+                                                    Command="{Binding DataContext.CopyPerKbNetworkUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                    CommandParameter="{Binding}" />
+                                                <ui:Button
+                                                    Grid.Column="2"
+                                                    Icon="{ui:SymbolIcon Code24}"
+                                                    ToolTip="Copy Network IP JSON Config"
+                                                    Padding="6,4"
+                                                    Command="{Binding DataContext.CopyPerKbNetworkConfigCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                    CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

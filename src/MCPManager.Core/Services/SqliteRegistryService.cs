@@ -68,6 +68,7 @@ public sealed class SqliteRegistryService
                     DatabaseName TEXT NOT NULL UNIQUE,
                     Description TEXT NOT NULL,
                     IsActive INTEGER NOT NULL DEFAULT 1,
+                    ExposeViaIp INTEGER NOT NULL DEFAULT 0,
                     ChunkCount INTEGER NOT NULL DEFAULT 0,
                     CreatedAt TEXT NOT NULL,
                     UpdatedAt TEXT NOT NULL
@@ -76,6 +77,9 @@ public sealed class SqliteRegistryService
 
             await using var cmd = new SqliteCommand(sql, conn);
             await cmd.ExecuteNonQueryAsync(ct);
+
+            await EnsureColumnExistsAsync(conn, "KnowledgeBases", "ExposeViaIp", "INTEGER NOT NULL DEFAULT 0", ct);
+
             _initialized = true;
         }
         finally
@@ -107,6 +111,7 @@ public sealed class SqliteRegistryService
         if (dict.TryGetValue(nameof(AppSettings.SqlPassword), out var encPwd)) settings.SqlPassword = UnprotectSecret(encPwd);
         if (dict.TryGetValue(nameof(AppSettings.TrustServerCertificate), out var trustStr) && bool.TryParse(trustStr, out var trust)) settings.TrustServerCertificate = trust;
         if (dict.TryGetValue(nameof(AppSettings.McpPort), out var mcpPortStr) && int.TryParse(mcpPortStr, out var mcpPort)) settings.McpPort = mcpPort;
+        if (dict.TryGetValue(nameof(AppSettings.NetworkBindIp), out var netIp)) settings.NetworkBindIp = netIp;
         if (dict.TryGetValue(nameof(AppSettings.AutoStartMcpServer), out var autoStr) && bool.TryParse(autoStr, out var auto)) settings.AutoStartMcpServer = auto;
         if (dict.TryGetValue(nameof(AppSettings.MinimizeToTrayOnClose), out var trayStr) && bool.TryParse(trayStr, out var tray)) settings.MinimizeToTrayOnClose = tray;
         if (dict.TryGetValue(nameof(AppSettings.CustomModelDirectory), out var modelDir)) settings.CustomModelDirectory = modelDir;
@@ -129,6 +134,7 @@ public sealed class SqliteRegistryService
             [nameof(AppSettings.SqlPassword)] = ProtectSecret(settings.SqlPassword),
             [nameof(AppSettings.TrustServerCertificate)] = settings.TrustServerCertificate.ToString(),
             [nameof(AppSettings.McpPort)] = settings.McpPort.ToString(),
+            [nameof(AppSettings.NetworkBindIp)] = settings.NetworkBindIp,
             [nameof(AppSettings.AutoStartMcpServer)] = settings.AutoStartMcpServer.ToString(),
             [nameof(AppSettings.MinimizeToTrayOnClose)] = settings.MinimizeToTrayOnClose.ToString(),
             [nameof(AppSettings.CustomModelDirectory)] = settings.CustomModelDirectory,
@@ -163,8 +169,8 @@ public sealed class SqliteRegistryService
         await conn.OpenAsync(ct);
 
         var sql = activeOnly
-            ? "SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ChunkCount, CreatedAt, UpdatedAt FROM KnowledgeBases WHERE IsActive = 1 ORDER BY CreatedAt DESC;"
-            : "SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ChunkCount, CreatedAt, UpdatedAt FROM KnowledgeBases ORDER BY CreatedAt DESC;";
+            ? "SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ExposeViaIp, ChunkCount, CreatedAt, UpdatedAt FROM KnowledgeBases WHERE IsActive = 1 ORDER BY CreatedAt DESC;"
+            : "SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ExposeViaIp, ChunkCount, CreatedAt, UpdatedAt FROM KnowledgeBases ORDER BY CreatedAt DESC;";
 
         await using var cmd = new SqliteCommand(sql, conn);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -184,7 +190,7 @@ public sealed class SqliteRegistryService
         await conn.OpenAsync(ct);
 
         await using var cmd = new SqliteCommand("""
-            SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ChunkCount, CreatedAt, UpdatedAt
+            SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ExposeViaIp, ChunkCount, CreatedAt, UpdatedAt
             FROM KnowledgeBases WHERE LOWER(Slug) = LOWER(@slug) LIMIT 1;
             """, conn);
         cmd.Parameters.AddWithValue("@slug", slug);
@@ -201,7 +207,7 @@ public sealed class SqliteRegistryService
         await conn.OpenAsync(ct);
 
         await using var cmd = new SqliteCommand("""
-            SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ChunkCount, CreatedAt, UpdatedAt
+            SELECT Id, Name, Slug, DatabaseName, Description, IsActive, ExposeViaIp, ChunkCount, CreatedAt, UpdatedAt
             FROM KnowledgeBases
             WHERE LOWER(Slug) = LOWER(@id) OR LOWER(Name) = LOWER(@id) OR LOWER(DatabaseName) = LOWER(@id)
             LIMIT 1;
@@ -223,8 +229,8 @@ public sealed class SqliteRegistryService
         kb.UpdatedAt = kb.CreatedAt;
 
         await using var cmd = new SqliteCommand("""
-            INSERT INTO KnowledgeBases (Name, Slug, DatabaseName, Description, IsActive, ChunkCount, CreatedAt, UpdatedAt)
-            VALUES (@name, @slug, @db, @desc, @active, @chunks, @created, @updated);
+            INSERT INTO KnowledgeBases (Name, Slug, DatabaseName, Description, IsActive, ExposeViaIp, ChunkCount, CreatedAt, UpdatedAt)
+            VALUES (@name, @slug, @db, @desc, @active, @exposeIp, @chunks, @created, @updated);
             SELECT last_insert_rowid();
             """, conn);
 
@@ -233,6 +239,7 @@ public sealed class SqliteRegistryService
         cmd.Parameters.AddWithValue("@db", kb.DatabaseName);
         cmd.Parameters.AddWithValue("@desc", kb.Description);
         cmd.Parameters.AddWithValue("@active", kb.IsActive ? 1 : 0);
+        cmd.Parameters.AddWithValue("@exposeIp", kb.ExposeViaIp ? 1 : 0);
         cmd.Parameters.AddWithValue("@chunks", kb.ChunkCount);
         cmd.Parameters.AddWithValue("@created", kb.CreatedAt.ToString("O"));
         cmd.Parameters.AddWithValue("@updated", kb.UpdatedAt.ToString("O"));
@@ -256,6 +263,7 @@ public sealed class SqliteRegistryService
                 Slug = @slug,
                 Description = @desc,
                 IsActive = @active,
+                ExposeViaIp = @exposeIp,
                 ChunkCount = @chunks,
                 UpdatedAt = @updated
             WHERE Id = @id;
@@ -266,6 +274,7 @@ public sealed class SqliteRegistryService
         cmd.Parameters.AddWithValue("@slug", kb.Slug);
         cmd.Parameters.AddWithValue("@desc", kb.Description);
         cmd.Parameters.AddWithValue("@active", kb.IsActive ? 1 : 0);
+        cmd.Parameters.AddWithValue("@exposeIp", kb.ExposeViaIp ? 1 : 0);
         cmd.Parameters.AddWithValue("@chunks", kb.ChunkCount);
         cmd.Parameters.AddWithValue("@updated", kb.UpdatedAt.ToString("O"));
 
@@ -293,10 +302,33 @@ public sealed class SqliteRegistryService
             DatabaseName = reader.GetString(3),
             Description = reader.GetString(4),
             IsActive = reader.GetInt64(5) == 1,
-            ChunkCount = reader.GetInt32(6),
-            CreatedAt = DateTime.Parse(reader.GetString(7), null, System.Globalization.DateTimeStyles.RoundtripKind),
-            UpdatedAt = DateTime.Parse(reader.GetString(8), null, System.Globalization.DateTimeStyles.RoundtripKind)
+            ExposeViaIp = reader.GetInt64(6) == 1,
+            ChunkCount = reader.GetInt32(7),
+            CreatedAt = DateTime.Parse(reader.GetString(8), null, System.Globalization.DateTimeStyles.RoundtripKind),
+            UpdatedAt = DateTime.Parse(reader.GetString(9), null, System.Globalization.DateTimeStyles.RoundtripKind)
         };
+
+    private static async Task EnsureColumnExistsAsync(
+        SqliteConnection conn,
+        string tableName,
+        string columnName,
+        string columnDefinition,
+        CancellationToken ct)
+    {
+        await using var pragma = new SqliteCommand($"PRAGMA table_info({tableName});", conn);
+        await using var reader = await pragma.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        await reader.CloseAsync();
+        await using var alter = new SqliteCommand($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDefinition};", conn);
+        await alter.ExecuteNonQueryAsync(ct);
+    }
 
     private static string ProtectSecret(string plainText)
     {

@@ -189,7 +189,8 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
                 contents,
                 IsActiveCheckBox.IsChecked == true,
                 progress,
-                _cts.Token);
+                _cts.Token,
+                ExposeViaIpCheckBox.IsChecked == true);
 
             DialogResult = true;
             Close();
@@ -228,6 +229,7 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
         DatabaseNameBox.IsEnabled = !busy;
         DescriptionBox.IsEnabled = !busy;
         IsActiveCheckBox.IsEnabled = !busy;
+        ExposeViaIpCheckBox.IsEnabled = !busy;
         CreateButton.IsEnabled = !busy;
         ProgressPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.Content = busy ? "Stop" : "Cancel";

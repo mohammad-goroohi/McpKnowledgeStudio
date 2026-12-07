@@ -65,7 +65,7 @@ public partial class App : Application
             var ui = _serviceProvider.GetRequiredService<AppUiService>();
             try
             {
-                await mcpHost.StartAsync(settings.McpPort);
+                await mcpHost.StartAsync(settings.McpPort, settings.NetworkBindIp);
             }
             catch (Exception ex)
             {

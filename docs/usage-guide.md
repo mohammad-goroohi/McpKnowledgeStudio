@@ -41,6 +41,7 @@ dotnet test
    - Click **Test SQL Connection** to verify connectivity and confirm native `VECTOR(384)` support.
 3. Under **MCP Server & Behavior**:
    - Set the **Local MCP Port** (default: `5150`).
+   - Optionally choose a **Network Adapter IP** from your machine's active network interfaces (Ethernet, Wi-Fi, VPN, etc.) if you want to share specific Knowledge Bases over your LAN/VPN. Master `/mcp` always stays `localhost`-only.
    - Enable **Auto-start MCP server when application launches** and **Minimize to System Tray when closing window** as desired.
 4. Under **Local Multilingual ONNX Embedding Model**:
    - Click **Download / Verify Local Model Now** to pre-download `Xenova/multilingual-e5-small` (~118 MB quantized ONNX + tokenizer), **or** browse to a custom local folder containing `model.onnx` / `model_quantized.onnx` and `tokenizer.json`.
@@ -70,7 +71,8 @@ dotnet test
 On each Knowledge Base card in **Knowledge Bases**, you can:
 
 - **Toggle Active / Disabled:** Instantly enables or disables that KB for all MCP endpoints without deleting data.
-- **Copy URL:** Copies the dedicated per-KB MCP endpoint (`http://localhost:5150/mcp/kb/{slug}`).
+- **Toggle IP Shared / Local Only:** Controls whether that specific KB can be queried over the Network Adapter IP selected in Settings (`http://{SelectedIp}:{Port}/mcp/kb/{slug}`).
+- **Copy URL / Copy IP URL:** Copies the dedicated localhost or network per-KB MCP endpoint.
 - **Add .md:** Append additional Markdown documents to the same Knowledge Base.
 - **Search:** Jump straight to the Search Playground pre-filtered to that KB.
 - **Edit Info:** Update the Display Name and Description.
@@ -121,14 +123,17 @@ Example MCP client JSON configuration:
 }
 ```
 
-### Method 2: Dedicated Per-KB MCP URL (Specialized Agents)
+### Method 2: Dedicated Per-KB MCP URL (Specialized Agents & Optional Network IP Sharing)
 
-Use a Knowledge Base's dedicated URL when you want a specialized agent to access **only** that specific Knowledge Base:
+Use a Knowledge Base's dedicated URL when you want a specialized agent to access **only** that specific Knowledge Base—either locally or (when **IP Shared** is enabled on that KB and a **Network Adapter IP** is selected in **Settings**) from another machine on your LAN/VPN:
 
-- **URL:** `http://localhost:5150/mcp/kb/{slug}`
+- **Localhost URL:** `http://localhost:5150/mcp/kb/{slug}`
+- **Network IP URL (when enabled):** `http://{SelectedAdapterIp}:5150/mcp/kb/{slug}`
 - **Exposed Tools:**
   - `get_knowledge_base_info` — Returns the KB's description and chunk count.
   - `search_knowledge` — Performs vector search strictly within that KB (`query`, `top_k`).
+
+> **Security Note:** Requests arriving on the Network Adapter IP to `/mcp` (Master) or `/health`, or to any KB without **IP Shared** enabled, are automatically rejected with `403 Forbidden`. You may also need to allow inbound TCP traffic on your configured MCP port in Windows Defender Firewall for external devices to connect.
 
 Example MCP client JSON configuration:
 

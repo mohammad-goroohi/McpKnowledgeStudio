@@ -114,6 +114,29 @@
                         </StackPanel>
                     </Grid>
 
+                    <TextBlock Text="Network Adapter IP (for per-KB IP sharing)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox
+                            ItemsSource="{Binding NetworkAdapters}"
+                            SelectedItem="{Binding SelectedNetworkAdapter}"
+                            Margin="0,0,8,0" />
+                        <ui:Button
+                            Grid.Column="1"
+                            Content="Refresh IPs"
+                            Icon="{ui:SymbolIcon ArrowSync24}"
+                            Command="{Binding RefreshNetworkAdaptersCommand}" />
+                    </Grid>
+                    <TextBlock
+                        Text="Master /mcp always stays localhost-only. Only Knowledge Bases with 'IP Shared' enabled are reachable over the selected network adapter IP."
+                        FontSize="11.5"
+                        TextWrapping="Wrap"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Margin="0,0,0,12" />
+
                     <CheckBox Content="Auto-start MCP server when application launches" IsChecked="{Binding AutoStartMcpServer}" Margin="0,0,0,8" />
                     <CheckBox Content="Minimize to System Tray when closing window" IsChecked="{Binding MinimizeToTrayOnClose}" Margin="0,0,0,8" />
                     <CheckBox Content="Use Dark Fluent Theme" IsChecked="{Binding UseDarkTheme}" />

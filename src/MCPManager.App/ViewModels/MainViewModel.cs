@@ -74,7 +74,9 @@ public sealed partial class MainViewModel : ObservableObject
         if (_mcpHost.IsRunning)
         {
             MasterMcpUrl = _mcpHost.MasterUrl;
-            McpStatusText = $"MCP Running on port {_mcpHost.CurrentPort}";
+            McpStatusText = string.IsNullOrWhiteSpace(_mcpHost.CurrentNetworkIp)
+                ? $"MCP Running on localhost:{_mcpHost.CurrentPort}"
+                : $"MCP Running on localhost:{_mcpHost.CurrentPort} + {_mcpHost.CurrentNetworkIp}";
         }
         else if (!string.IsNullOrWhiteSpace(_mcpHost.LastError))
         {
@@ -99,7 +101,7 @@ public sealed partial class MainViewModel : ObservableObject
             else
             {
                 var settings = await _coordinator.GetSettingsAsync();
-                await _mcpHost.StartAsync(settings.McpPort);
+                await _mcpHost.StartAsync(settings.McpPort, settings.NetworkBindIp);
                 _ui.ShowSuccess("MCP Server", $"Listening at {_mcpHost.MasterUrl}");
             }
         }

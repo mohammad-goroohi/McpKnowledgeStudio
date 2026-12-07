@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using MCPManager.Core.Models;
 using MCPManager.Core.Services;
+using MCPManager.Core.Utilities;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -36,7 +37,18 @@ public class McpHostServiceTests : IAsyncLifetime
             DatabaseName = "kb_api_guide",
             Description = "REST and gRPC API contracts",
             IsActive = true,
+            ExposeViaIp = true,
             ChunkCount = 12
+        });
+        await _registry.AddKnowledgeBaseAsync(new KnowledgeBaseInfo
+        {
+            Name = "Private Local KB",
+            Slug = "private-local-kb",
+            DatabaseName = "kb_private_local",
+            Description = "Only allowed on localhost",
+            IsActive = true,
+            ExposeViaIp = false,
+            ChunkCount = 7
         });
         await _registry.AddKnowledgeBaseAsync(new KnowledgeBaseInfo
         {
@@ -45,11 +57,13 @@ public class McpHostServiceTests : IAsyncLifetime
             DatabaseName = "kb_disabled",
             Description = "Should not be exposed",
             IsActive = false,
+            ExposeViaIp = true,
             ChunkCount = 5
         });
 
         _port = GetFreeTcpPort();
-        await _host.StartAsync(_port);
+        var nicIp = NetworkInterfaceHelper.GetAvailableIpv4Addresses().FirstOrDefault()?.IpAddress;
+        await _host.StartAsync(_port, nicIp);
     }
 
     public async Task DisposeAsync()
@@ -73,8 +87,7 @@ public class McpHostServiceTests : IAsyncLifetime
         using var doc = JsonDocument.Parse(json);
         Assert.Equal("running", doc.RootElement.GetProperty("status").GetString());
         var active = doc.RootElement.GetProperty("activeKnowledgeBases");
-        Assert.Equal(1, active.GetArrayLength());
-        Assert.Equal("api-guide", active[0].GetProperty("slug").GetString());
+        Assert.Equal(2, active.GetArrayLength());
     }
 
     [Fact]
@@ -125,6 +138,47 @@ public class McpHostServiceTests : IAsyncLifetime
         await using var disabledClient = await McpClient.CreateAsync(disabledTransport);
         var disabledTools = await disabledClient.ListToolsAsync();
         Assert.Empty(disabledTools);
+    }
+
+    [Fact]
+    public async Task NetworkIpEndpoint_AllowsOnlyExposeViaIpActiveKbsAndBlocksMaster()
+    {
+        var nicIp = _host.CurrentNetworkIp;
+        if (string.IsNullOrWhiteSpace(nicIp))
+        {
+            // Skip network-socket assertion in environments without a non-loopback IPv4 adapter.
+            return;
+        }
+
+        using var http = new HttpClient();
+
+        // Master /mcp and /health must be forbidden over network IP
+        var masterRes = await http.PostAsync($"http://{nicIp}:{_port}/mcp", new StringContent("{}"));
+        Assert.Equal(HttpStatusCode.Forbidden, masterRes.StatusCode);
+
+        var healthRes = await http.GetAsync($"http://{nicIp}:{_port}/health");
+        Assert.Equal(HttpStatusCode.Forbidden, healthRes.StatusCode);
+
+        // Active KB with ExposeViaIp=false must be forbidden over network IP
+        var privateRes = await http.PostAsync($"http://{nicIp}:{_port}/mcp/kb/private-local-kb", new StringContent("{}"));
+        Assert.Equal(HttpStatusCode.Forbidden, privateRes.StatusCode);
+
+        // Disabled KB even with ExposeViaIp=true must be forbidden over network IP
+        var disabledRes = await http.PostAsync($"http://{nicIp}:{_port}/mcp/kb/disabled-kb", new StringContent("{}"));
+        Assert.Equal(HttpStatusCode.Forbidden, disabledRes.StatusCode);
+
+        // Active KB with ExposeViaIp=true must work via MCP client over network IP
+        var sharedTransport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri($"http://{nicIp}:{_port}/mcp/kb/api-guide")
+        });
+        await using var sharedClient = await McpClient.CreateAsync(sharedTransport);
+        var tools = await sharedClient.ListToolsAsync();
+        Assert.Contains(tools, t => t.Name == "search_knowledge");
+
+        var infoRes = await sharedClient.CallToolAsync("get_knowledge_base_info");
+        var infoText = infoRes.Content.OfType<TextContentBlock>().First().Text;
+        Assert.Contains("API Guide", infoText);
     }
 
     private static int GetFreeTcpPort()

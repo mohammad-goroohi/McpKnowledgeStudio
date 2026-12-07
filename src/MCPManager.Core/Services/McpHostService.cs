@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using MCPManager.Core.Models;
+using MCPManager.Core.Utilities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -76,9 +77,11 @@ public sealed class McpHostService : IAsyncDisposable
 
     private WebApplication? _app;
     private int _currentPort = 5150;
+    private string? _currentNetworkIp;
 
     public bool IsRunning { get; private set; }
     public int CurrentPort => _currentPort;
+    public string? CurrentNetworkIp => _currentNetworkIp;
     public string MasterUrl => $"http://localhost:{_currentPort}/mcp";
     public string? LastError { get; private set; }
 
@@ -90,12 +93,21 @@ public sealed class McpHostService : IAsyncDisposable
         _coordinator = coordinator;
     }
 
-    public async Task StartAsync(int port, CancellationToken ct = default)
+    public Task StartAsync(int port, CancellationToken ct = default) =>
+        StartAsync(port, null, ct);
+
+    public async Task StartAsync(int port, string? networkBindIp, CancellationToken ct = default)
     {
+        var normalizedNetworkIp = NetworkInterfaceHelper.TryParseNonLoopbackIpv4(networkBindIp, out var parsedBindIp)
+            ? parsedBindIp!.ToString()
+            : null;
+
         await _lifecycleLock.WaitAsync(ct);
         try
         {
-            if (IsRunning && _currentPort == port)
+            if (IsRunning &&
+                _currentPort == port &&
+                string.Equals(_currentNetworkIp, normalizedNetworkIp, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
@@ -111,6 +123,10 @@ public sealed class McpHostService : IAsyncDisposable
             builder.WebHost.ConfigureKestrel(options =>
             {
                 options.ListenLocalhost(port);
+                if (parsedBindIp is not null)
+                {
+                    options.Listen(parsedBindIp, port);
+                }
             });
 
             builder.Services.AddHttpContextAccessor();
@@ -138,8 +154,12 @@ public sealed class McpHostService : IAsyncDisposable
                     var accessor = context.Services?.GetService<IHttpContextAccessor>();
                     var httpContext = accessor?.HttpContext;
                     var kbSlug = httpContext?.Request.RouteValues["slug"]?.ToString();
+                    bool isLoopback = httpContext is null ||
+                        NetworkInterfaceHelper.IsLoopbackLocalAddress(
+                            httpContext.Connection.LocalIpAddress,
+                            httpContext.Connection.RemoteIpAddress);
 
-                    var tools = await BuildToolsForRouteAsync(kbSlug, token);
+                    var tools = await BuildToolsForRouteAsync(kbSlug, isLoopback, token);
                     return new ListToolsResult
                     {
                         Tools = tools,
@@ -152,12 +172,46 @@ public sealed class McpHostService : IAsyncDisposable
                     var httpContext = accessor?.HttpContext;
                     var kbSlug = httpContext?.Request.RouteValues["slug"]?.ToString();
                     var endpointPath = httpContext?.Request.Path.Value ?? "/mcp";
+                    bool isLoopback = httpContext is null ||
+                        NetworkInterfaceHelper.IsLoopbackLocalAddress(
+                            httpContext.Connection.LocalIpAddress,
+                            httpContext.Connection.RemoteIpAddress);
 
-                    return await HandleToolCallAsync(kbSlug, endpointPath, context.Params, token);
+                    return await HandleToolCallAsync(kbSlug, endpointPath, isLoopback, context.Params, token);
                 });
 
             var app = builder.Build();
             app.UseCors();
+
+            // Enforce strict isolation for non-loopback (network IP) requests:
+            // Master /mcp and /health stay localhost-only; /mcp/kb/{slug} requires IsActive && ExposeViaIp.
+            app.Use(async (context, next) =>
+            {
+                if (!NetworkInterfaceHelper.IsLoopbackLocalAddress(
+                        context.Connection.LocalIpAddress,
+                        context.Connection.RemoteIpAddress))
+                {
+                    var path = context.Request.Path.Value ?? string.Empty;
+                    if (!TryExtractPerKbSlugFromPath(path, out var slug))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        await context.Response.WriteAsync(
+                            "Access denied: Master MCP and health endpoints are restricted to localhost.");
+                        return;
+                    }
+
+                    var kb = await _coordinator.GetKnowledgeBaseBySlugAsync(slug, context.RequestAborted);
+                    if (kb is null || !kb.IsActive || !kb.ExposeViaIp)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        await context.Response.WriteAsync(
+                            $"Access denied: Knowledge base '{slug}' is not exposed via network IP.");
+                        return;
+                    }
+                }
+
+                await next();
+            });
 
             app.MapGet("/health", async (CancellationToken token) =>
             {
@@ -166,6 +220,7 @@ public sealed class McpHostService : IAsyncDisposable
                 {
                     status = "running",
                     port,
+                    networkBindIp = normalizedNetworkIp,
                     masterUrl = $"http://localhost:{port}/mcp",
                     activeKnowledgeBases = activeKbs.Select(k => new
                     {
@@ -173,21 +228,26 @@ public sealed class McpHostService : IAsyncDisposable
                         k.Slug,
                         k.Description,
                         k.ChunkCount,
-                        url = k.GetPerKbMcpUrl(port)
+                        k.ExposeViaIp,
+                        url = k.GetPerKbMcpUrl(port),
+                        networkUrl = k.ExposeViaIp && normalizedNetworkIp is not null
+                            ? k.GetNetworkPerKbMcpUrl(normalizedNetworkIp, port)
+                            : null
                     })
                 });
             });
 
-            // Method 1: Master MCP endpoint exposing all active Knowledge Bases
+            // Method 1: Master MCP endpoint exposing all active Knowledge Bases (localhost only)
             app.MapMcp("/mcp");
 
-            // Method 2: Specialized per-Knowledge-Base MCP endpoint
+            // Method 2: Specialized per-Knowledge-Base MCP endpoint (localhost + optionally shared via NIC IP)
             app.MapMcp("/mcp/kb/{slug}");
 
             await app.StartAsync(ct);
 
             _app = app;
             _currentPort = port;
+            _currentNetworkIp = normalizedNetworkIp;
             IsRunning = true;
             LastError = null;
             StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -239,14 +299,33 @@ public sealed class McpHostService : IAsyncDisposable
         }
 
         IsRunning = false;
+        _currentNetworkIp = null;
     }
 
-    private async Task<IList<Tool>> BuildToolsForRouteAsync(string? kbSlug, CancellationToken ct)
+    public static bool TryExtractPerKbSlugFromPath(string path, out string slug)
+    {
+        slug = string.Empty;
+        if (string.IsNullOrWhiteSpace(path)) return false;
+
+        const string prefix = "/mcp/kb/";
+        var trimmed = path.TrimEnd('/');
+        if (!trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var remainder = trimmed[prefix.Length..];
+        if (string.IsNullOrWhiteSpace(remainder) || remainder.Contains('/'))
+            return false;
+
+        slug = Uri.UnescapeDataString(remainder);
+        return true;
+    }
+
+    private async Task<IList<Tool>> BuildToolsForRouteAsync(string? kbSlug, bool isLoopback, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(kbSlug))
         {
             var kb = await _coordinator.GetKnowledgeBaseBySlugAsync(kbSlug, ct);
-            if (kb is null || !kb.IsActive)
+            if (kb is null || !kb.IsActive || (!isLoopback && !kb.ExposeViaIp))
             {
                 return [];
             }
@@ -270,6 +349,11 @@ public sealed class McpHostService : IAsyncDisposable
                     InputSchema = SearchQueryOnlySchema
                 }
             ];
+        }
+
+        if (!isLoopback)
+        {
+            return [];
         }
 
         return
@@ -301,6 +385,7 @@ public sealed class McpHostService : IAsyncDisposable
     private async Task<CallToolResult> HandleToolCallAsync(
         string? routeKbSlug,
         string endpointPath,
+        bool isLoopback,
         CallToolRequestParams? request,
         CancellationToken ct)
     {
@@ -314,7 +399,12 @@ public sealed class McpHostService : IAsyncDisposable
 
             if (!string.IsNullOrWhiteSpace(routeKbSlug))
             {
-                (result, summary) = await ExecutePerKbToolAsync(routeKbSlug, toolName, request?.Arguments, ct);
+                (result, summary) = await ExecutePerKbToolAsync(routeKbSlug, isLoopback, toolName, request?.Arguments, ct);
+            }
+            else if (!isLoopback)
+            {
+                result = CreateErrorResult("Master MCP endpoint is restricted to localhost.");
+                summary = "Blocked non-loopback master call";
             }
             else
             {
@@ -349,6 +439,7 @@ public sealed class McpHostService : IAsyncDisposable
 
     private async Task<(CallToolResult Result, string Summary)> ExecutePerKbToolAsync(
         string kbSlug,
+        bool isLoopback,
         string toolName,
         IDictionary<string, JsonElement>? args,
         CancellationToken ct)
@@ -362,6 +453,11 @@ public sealed class McpHostService : IAsyncDisposable
         if (!kb.IsActive)
         {
             return (CreateErrorResult($"Knowledge base '{kb.Name}' is currently disabled."), $"Disabled KB '{kb.Slug}'");
+        }
+
+        if (!isLoopback && !kb.ExposeViaIp)
+        {
+            return (CreateErrorResult($"Knowledge base '{kb.Name}' is not exposed via network IP."), $"Blocked non-loopback KB '{kb.Slug}'");
         }
 
         switch (toolName)

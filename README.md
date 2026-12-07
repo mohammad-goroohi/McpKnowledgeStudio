@@ -10,8 +10,8 @@ A **.NET 10 Windows Desktop (WPF Fluent UI)** application that converts Markdown
 - **SQL Server 2026 Native Vector Storage:** Creates an isolated SQL Server database per Knowledge Base with a native `VECTOR(384)` column and executes similarity searches server-side using `VECTOR_DISTANCE('cosine', ...)`.
 - **Privacy-First Descriptive Storage:** Stores only Markdown section hierarchy context, chunk text, and vector embeddings—source file names and local paths are never stored.
 - **Dual MCP Server Architecture (Simultaneous):**
-  - **Method 1 — Master Endpoint (`/mcp`):** Single URL exposing all currently active Knowledge Bases (`list_knowledge_bases`, `search_knowledge_base`, `search_all_knowledge_bases`).
-  - **Method 2 — Dedicated Per-KB Endpoints (`/mcp/kb/{slug}`):** Isolated URLs for specialized agents (`get_knowledge_base_info`, `search_knowledge`).
+  - **Method 1 — Master Endpoint (`/mcp`):** Single `localhost`-only URL exposing all currently active Knowledge Bases (`list_knowledge_bases`, `search_knowledge_base`, `search_all_knowledge_bases`).
+  - **Method 2 — Dedicated Per-KB Endpoints (`/mcp/kb/{slug}`):** Isolated URLs for specialized agents (`get_knowledge_base_info`, `search_knowledge`), with an optional **per-KB Network IP toggle** and selectable **Network Adapter IP** in Settings so specific KBs can be shared over LAN/VPN without exposing Master `/mcp` or private KBs.
 - **Multiple Simultaneous Active Knowledge Bases:** Toggle any Knowledge Base active/disabled on the fly without restarting external agents.
 - **Built-in Search Playground & Management:** Test English or Persian vector queries inside the app, append more `.md` files, edit metadata, clear chunks, sync counts, view live MCP tool-call logs, or delete KBs (with optional `DROP DATABASE`).
 - **Modern Windows Desktop UX:** Built with `WPF-UI` Fluent Design (Mica backdrop, Dark/Light themes) and Windows System Tray support so the MCP server keeps running in the background.

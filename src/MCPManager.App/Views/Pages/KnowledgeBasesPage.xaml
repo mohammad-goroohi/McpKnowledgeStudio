@@ -181,42 +181,81 @@
 
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                                         <ui:ToggleSwitch
+                                            IsChecked="{Binding ExposeViaIp, Mode=TwoWay}"
+                                            OffContent="Local Only"
+                                            OnContent="IP Shared"
+                                            Margin="0,0,14,0"
+                                            ToolTip="Allow this specific knowledge base to be queried via the selected Network Adapter IP" />
+                                        <ui:ToggleSwitch
                                             IsChecked="{Binding IsActive, Mode=TwoWay}"
                                             OffContent="Disabled"
                                             OnContent="Active" />
                                     </StackPanel>
                                 </Grid>
 
-                                <!-- Middle Row: Dedicated Per-KB MCP URL -->
+                                <!-- Middle Row: Dedicated Per-KB MCP URLs (Localhost + Optional Network IP) -->
                                 <Border
                                     Grid.Row="1"
                                     Margin="0,12,0,12"
                                     Padding="10,7"
                                     CornerRadius="6"
                                     Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Dedicated MCP URL:" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Dedicated MCP URL:" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{Binding PerKbMcpUrl}"
+                                                FontFamily="Consolas"
+                                                FontSize="12"
+                                                VerticalAlignment="Center"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <ui:Button
+                                                Grid.Column="2"
+                                                Content="Copy URL"
+                                                Icon="{ui:SymbolIcon Copy24}"
+                                                Padding="8,4"
+                                                FontSize="12"
+                                                Command="{Binding DataContext.CopyPerKbUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                CommandParameter="{Binding}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,6,0,0" Visibility="{Binding HasNetworkMcpUrl, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Network IP URL:" FontSize="12" FontWeight="SemiBold" Foreground="#FF10B981" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{Binding NetworkPerKbMcpUrl}"
+                                                FontFamily="Consolas"
+                                                FontSize="12"
+                                                VerticalAlignment="Center"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <ui:Button
+                                                Grid.Column="2"
+                                                Content="Copy IP URL"
+                                                Icon="{ui:SymbolIcon Share24}"
+                                                Padding="8,4"
+                                                FontSize="12"
+                                                Command="{Binding DataContext.CopyNetworkPerKbUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                CommandParameter="{Binding}" />
+                                        </Grid>
+
                                         <TextBlock
-                                            Grid.Column="1"
-                                            Text="{Binding PerKbMcpUrl}"
-                                            FontFamily="Consolas"
-                                            FontSize="12"
-                                            VerticalAlignment="Center"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <ui:Button
-                                            Grid.Column="2"
-                                            Content="Copy URL"
-                                            Icon="{ui:SymbolIcon Copy24}"
-                                            Padding="8,4"
-                                            FontSize="12"
-                                            Command="{Binding DataContext.CopyPerKbUrlCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                            CommandParameter="{Binding}" />
-                                    </Grid>
+                                            Margin="0,6,0,0"
+                                            FontSize="11.5"
+                                            Foreground="#FFF59E0B"
+                                            Visibility="{Binding NeedsNetworkIpInSettings, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Text="IP sharing is ON, but no Network Adapter IP is selected in Settings yet." />
+                                    </StackPanel>
                                 </Border>
 
                                 <!-- Bottom Row: Management Actions -->

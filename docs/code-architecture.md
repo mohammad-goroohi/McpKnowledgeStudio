@@ -31,6 +31,7 @@ McpKnowledgeStudio/
 │   │   │   ├── SqliteRegistryService.cs
 │   │   │   └── SqlServerVectorService.cs
 │   │   └── Utilities/
+│   │       ├── NetworkInterfaceHelper.cs
 │   │       └── SqlIdentifierHelper.cs
 │   └── MCPManager.App/
 │       ├── Converters/CommonConverters.cs
@@ -104,12 +105,15 @@ flowchart LR
   - `SetActiveAsync`, `UpdateMetadataAsync`, `ClearChunksAsync`, `DeleteKnowledgeBaseAsync`, `RefreshChunkCountsAsync`.
 
 ### `McpHostService`
-- Embeds an ASP.NET Core Kestrel server (`WebApplication`) inside the desktop process, bound to `localhost:{port}` via `ListenLocalhost(port)`.
+- Embeds an ASP.NET Core Kestrel server (`WebApplication`) inside the desktop process, always listening on `localhost:{port}` via `ListenLocalhost(port)` and optionally on a user-selected NIC IPv4 address (`NetworkBindIp`) via `Listen(bindIp, port)`.
+- Enforces strict network isolation via ASP.NET Core middleware (`NetworkInterfaceHelper.IsLoopbackLocalAddress`) plus route/tool handler checks:
+  - Non-loopback requests to Master `/mcp`, `/health`, or any non-`/mcp/kb/{slug}` path receive `403 Forbidden`.
+  - Non-loopback requests to `/mcp/kb/{slug}` are permitted **only** when that Knowledge Base has both `IsActive == true` and `ExposeViaIp == true`.
 - Uses the official `ModelContextProtocol.AspNetCore` SDK in **Stateless HTTP mode** (`HttpServerSessionMode.Stateless`).
 - Dynamically builds tool definitions and dispatches tool calls based on route parameters (`IHttpContextAccessor`) using `WithListToolsHandler` and `WithCallToolHandler` with `CacheScope.Private`:
-  - **Method 1 (`/mcp`):** Exposes `list_knowledge_bases`, `search_knowledge_base`, and `search_all_knowledge_bases` across all active KBs.
+  - **Method 1 (`/mcp`):** Exposes `list_knowledge_bases`, `search_knowledge_base`, and `search_all_knowledge_bases` across all active KBs (localhost-only).
   - **Method 2 (`/mcp/kb/{slug}`):** Exposes `get_knowledge_base_info` and `search_knowledge` scoped strictly to the target active KB. If the KB does not exist or is disabled, no tools are exposed and calls return an MCP error.
-- Also maps `GET /health` for quick local diagnostics.
+- Also maps `GET /health` for quick local diagnostics on `localhost`.
 
 ---
 

@@ -44,18 +44,24 @@ public sealed partial class KnowledgeBasesViewModel : ObservableObject
         _ui = ui;
 
         _coordinator.KnowledgeBasesChanged += (_, _) => Application.Current.Dispatcher.Invoke(() => _ = LoadAsync());
-        _mcpHost.StatusChanged += (_, _) => Application.Current.Dispatcher.Invoke(SyncServerBanner);
+        _mcpHost.StatusChanged += (_, _) => Application.Current.Dispatcher.Invoke(() => _ = SyncServerBannerAsync());
 
         _ = LoadAsync();
     }
 
-    private void SyncServerBanner()
+    private async Task SyncServerBannerAsync()
     {
+        var settings = await _coordinator.GetSettingsAsync();
+        int port = _mcpHost.IsRunning ? _mcpHost.CurrentPort : settings.McpPort;
+        string? networkIp = _mcpHost.IsRunning
+            ? _mcpHost.CurrentNetworkIp
+            : (string.IsNullOrWhiteSpace(settings.NetworkBindIp) ? null : settings.NetworkBindIp);
+
         IsMcpRunning = _mcpHost.IsRunning;
-        MasterMcpUrl = _mcpHost.MasterUrl;
+        MasterMcpUrl = $"http://localhost:{port}/mcp";
         foreach (var item in _allItems)
         {
-            item.UpdatePort(_mcpHost.CurrentPort);
+            item.UpdateEndpointInfo(port, networkIp);
         }
     }
 
@@ -69,12 +75,21 @@ public sealed partial class KnowledgeBasesViewModel : ObservableObject
         {
             var settings = await _coordinator.GetSettingsAsync();
             int port = _mcpHost.IsRunning ? _mcpHost.CurrentPort : settings.McpPort;
+            string? networkIp = _mcpHost.IsRunning
+                ? _mcpHost.CurrentNetworkIp
+                : (string.IsNullOrWhiteSpace(settings.NetworkBindIp) ? null : settings.NetworkBindIp);
+
             MasterMcpUrl = $"http://localhost:{port}/mcp";
             IsMcpRunning = _mcpHost.IsRunning;
 
             var list = await _coordinator.GetKnowledgeBasesAsync(activeOnly: false);
             _allItems = list
-                .Select(kb => new KnowledgeBaseItemViewModel(kb, port, HandleActiveToggledAsync))
+                .Select(kb => new KnowledgeBaseItemViewModel(
+                    kb,
+                    port,
+                    networkIp,
+                    HandleActiveToggledAsync,
+                    HandleExposeViaIpToggledAsync))
                 .ToList();
 
             ApplyFilter();
@@ -145,6 +160,36 @@ public sealed partial class KnowledgeBasesViewModel : ObservableObject
         }
     }
 
+    private async Task HandleExposeViaIpToggledAsync(KnowledgeBaseItemViewModel item, bool newState)
+    {
+        try
+        {
+            await _coordinator.SetExposeViaIpAsync(item.Id, newState);
+            item.Model.ExposeViaIp = newState;
+
+            var settings = await _coordinator.GetSettingsAsync();
+            if (newState && string.IsNullOrWhiteSpace(settings.NetworkBindIp))
+            {
+                _ui.ShowWarning(
+                    item.Name,
+                    "Network IP sharing enabled, but no Network Adapter IP is selected in Settings yet.");
+            }
+            else
+            {
+                _ui.ShowInfo(
+                    item.Name,
+                    newState
+                        ? $"Knowledge base is now reachable via network IP ({settings.NetworkBindIp})."
+                        : "Knowledge base restricted to localhost only.");
+            }
+        }
+        catch (Exception ex)
+        {
+            item.SetExposeViaIpSilently(!newState);
+            _ui.ShowError("IP Share Toggle Failed", ex.Message);
+        }
+    }
+
     [RelayCommand]
     private void OpenNewKnowledgeBase() => RequestNewKnowledgeBase?.Invoke(this, EventArgs.Empty);
 
@@ -208,5 +253,13 @@ public sealed partial class KnowledgeBasesViewModel : ObservableObject
         if (item is null) return;
         Clipboard.SetText(item.PerKbMcpUrl);
         _ui.ShowSuccess("Copied", $"Dedicated MCP URL copied: {item.PerKbMcpUrl}");
+    }
+
+    [RelayCommand]
+    private void CopyNetworkPerKbUrl(KnowledgeBaseItemViewModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.NetworkPerKbMcpUrl)) return;
+        Clipboard.SetText(item.NetworkPerKbMcpUrl);
+        _ui.ShowSuccess("Copied", $"Network MCP URL copied: {item.NetworkPerKbMcpUrl}");
     }
 }

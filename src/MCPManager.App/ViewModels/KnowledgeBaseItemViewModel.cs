@@ -6,7 +6,10 @@ namespace MCPManager.App.ViewModels;
 public sealed partial class KnowledgeBaseItemViewModel : ObservableObject
 {
     private readonly Func<KnowledgeBaseItemViewModel, bool, Task> _onActiveToggled;
+    private readonly Func<KnowledgeBaseItemViewModel, bool, Task> _onExposeViaIpToggled;
     private bool _suppressToggleCallback;
+    private int _mcpPort;
+    private string? _networkIp;
 
     public KnowledgeBaseInfo Model { get; }
 
@@ -19,29 +22,55 @@ public sealed partial class KnowledgeBaseItemViewModel : ObservableObject
     public string CreatedAtText => Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 
     [ObservableProperty]
-    private string _perKbMcpUrl;
+    private string _perKbMcpUrl = string.Empty;
+
+    [ObservableProperty]
+    private string _networkPerKbMcpUrl = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasNetworkMcpUrl;
+
+    [ObservableProperty]
+    private bool _needsNetworkIpInSettings;
 
     [ObservableProperty]
     private bool _isActive;
 
+    [ObservableProperty]
+    private bool _exposeViaIp;
+
     public KnowledgeBaseItemViewModel(
         KnowledgeBaseInfo model,
         int mcpPort,
-        Func<KnowledgeBaseItemViewModel, bool, Task> onActiveToggled)
+        string? networkIp,
+        Func<KnowledgeBaseItemViewModel, bool, Task> onActiveToggled,
+        Func<KnowledgeBaseItemViewModel, bool, Task> onExposeViaIpToggled)
     {
         Model = model;
+        _mcpPort = mcpPort;
+        _networkIp = networkIp;
         _onActiveToggled = onActiveToggled;
-        _perKbMcpUrl = model.GetPerKbMcpUrl(mcpPort);
+        _onExposeViaIpToggled = onExposeViaIpToggled;
 
         _suppressToggleCallback = true;
         _isActive = model.IsActive;
+        _exposeViaIp = model.ExposeViaIp;
         _suppressToggleCallback = false;
+
+        RefreshEndpointUrls();
     }
 
     partial void OnIsActiveChanged(bool value)
     {
         if (_suppressToggleCallback) return;
         _ = _onActiveToggled(this, value);
+    }
+
+    partial void OnExposeViaIpChanged(bool value)
+    {
+        if (_suppressToggleCallback) return;
+        RefreshEndpointUrls();
+        _ = _onExposeViaIpToggled(this, value);
     }
 
     public void SetActiveSilently(bool active)
@@ -52,5 +81,30 @@ public sealed partial class KnowledgeBaseItemViewModel : ObservableObject
         _suppressToggleCallback = false;
     }
 
-    public void UpdatePort(int mcpPort) => PerKbMcpUrl = Model.GetPerKbMcpUrl(mcpPort);
+    public void SetExposeViaIpSilently(bool exposeViaIp)
+    {
+        _suppressToggleCallback = true;
+        ExposeViaIp = exposeViaIp;
+        Model.ExposeViaIp = exposeViaIp;
+        _suppressToggleCallback = false;
+        RefreshEndpointUrls();
+    }
+
+    public void UpdateEndpointInfo(int mcpPort, string? networkIp)
+    {
+        _mcpPort = mcpPort;
+        _networkIp = networkIp;
+        RefreshEndpointUrls();
+    }
+
+    private void RefreshEndpointUrls()
+    {
+        PerKbMcpUrl = Model.GetPerKbMcpUrl(_mcpPort);
+        bool hasIp = !string.IsNullOrWhiteSpace(_networkIp);
+        HasNetworkMcpUrl = ExposeViaIp && hasIp;
+        NeedsNetworkIpInSettings = ExposeViaIp && !hasIp;
+        NetworkPerKbMcpUrl = HasNetworkMcpUrl
+            ? Model.GetNetworkPerKbMcpUrl(_networkIp!, _mcpPort)
+            : string.Empty;
+    }
 }

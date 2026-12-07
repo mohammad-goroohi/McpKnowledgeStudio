@@ -27,7 +27,7 @@ Key-value store holding persistent configuration (`AppSettings`):
 
 Stored keys include:
 - `SqlServerHost`, `SqlServerPort`, `SqlAuthMode` (`Windows` or `SqlLogin`), `SqlUsername`, `SqlPassword`, `TrustServerCertificate`
-- `McpPort` (default `5150`), `AutoStartMcpServer`, `MinimizeToTrayOnClose`
+- `McpPort` (default `5150`), `NetworkBindIp` (optional NIC IPv4 for per-KB IP sharing), `AutoStartMcpServer`, `MinimizeToTrayOnClose`
 - `CustomModelDirectory`, `DefaultTopK` (default `5`), `UseDarkTheme`
 
 > **Secret Protection:** On Windows, `SqlPassword` is encrypted using `System.Security.Cryptography.ProtectedData` (`DataProtectionScope.CurrentUser`) and stored with a `dpapi:` prefix before writing to SQLite.
@@ -44,6 +44,7 @@ Catalog of all managed Knowledge Bases:
 | `DatabaseName` | `TEXT NOT NULL UNIQUE` | Target SQL Server 2026 database name |
 | `Description` | `TEXT NOT NULL` | Scope description exposed to MCP agents |
 | `IsActive` | `INTEGER NOT NULL DEFAULT 1` | `1` = active for MCP queries, `0` = disabled |
+| `ExposeViaIp` | `INTEGER NOT NULL DEFAULT 0` | `1` = allow access over the bound NIC IP (`/mcp/kb/{slug}` only), `0` = localhost only |
 | `ChunkCount` | `INTEGER NOT NULL DEFAULT 0` | Cached count of stored chunks |
 | `CreatedAt` | `TEXT NOT NULL` | ISO-8601 UTC timestamp |
 | `UpdatedAt` | `TEXT NOT NULL` | ISO-8601 UTC timestamp |

@@ -93,6 +93,12 @@
                     x:Name="IsActiveCheckBox"
                     IsChecked="True"
                     Content="Activate immediately for MCP queries"
+                    Margin="0,0,0,8" />
+
+                <CheckBox
+                    x:Name="ExposeViaIpCheckBox"
+                    IsChecked="False"
+                    Content="Allow access via selected Network Adapter IP (Method 2 only)"
                     Margin="0,0,0,12" />
 
                 <StackPanel x:Name="ProgressPanel" Visibility="Collapsed" Margin="0,6,0,0">

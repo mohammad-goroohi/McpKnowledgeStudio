@@ -22,6 +22,13 @@ public sealed class AppSettings
     public bool TrustServerCertificate { get; set; } = true;
 
     public int McpPort { get; set; } = 5150;
+
+    /// <summary>
+    /// Optional non-loopback IPv4 address from a local network adapter to bind alongside localhost
+    /// for per-Knowledge-Base sharing (never exposes the Master /mcp endpoint).
+    /// </summary>
+    public string NetworkBindIp { get; set; } = string.Empty;
+
     public bool AutoStartMcpServer { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; } = true;
 

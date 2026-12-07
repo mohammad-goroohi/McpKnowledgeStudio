@@ -1,5 +1,6 @@
 using MCPManager.Core.Models;
 using MCPManager.Core.Services;
+using Microsoft.Data.Sqlite;
 
 namespace MCPManager.Tests;
 
@@ -25,6 +26,7 @@ public class SqliteRegistryServiceTests : IDisposable
             SqlPassword = "Strong!Password#2026",
             TrustServerCertificate = true,
             McpPort = 5255,
+            NetworkBindIp = "192.168.1.50",
             AutoStartMcpServer = false,
             MinimizeToTrayOnClose = false,
             CustomModelDirectory = @"C:\models\e5",
@@ -41,6 +43,7 @@ public class SqliteRegistryServiceTests : IDisposable
         Assert.Equal(input.SqlUsername, loaded.SqlUsername);
         Assert.Equal(input.SqlPassword, loaded.SqlPassword);
         Assert.Equal(input.McpPort, loaded.McpPort);
+        Assert.Equal(input.NetworkBindIp, loaded.NetworkBindIp);
         Assert.Equal(input.AutoStartMcpServer, loaded.AutoStartMcpServer);
         Assert.Equal(input.MinimizeToTrayOnClose, loaded.MinimizeToTrayOnClose);
         Assert.Equal(input.CustomModelDirectory, loaded.CustomModelDirectory);
@@ -60,6 +63,7 @@ public class SqliteRegistryServiceTests : IDisposable
             DatabaseName = "kb_backend",
             Description = "ASP.NET Core architecture",
             IsActive = true,
+            ExposeViaIp = true,
             ChunkCount = 42
         });
 
@@ -70,6 +74,7 @@ public class SqliteRegistryServiceTests : IDisposable
             DatabaseName = "kb_archive",
             Description = "Legacy notes",
             IsActive = false,
+            ExposeViaIp = false,
             ChunkCount = 10
         });
 
@@ -79,18 +84,52 @@ public class SqliteRegistryServiceTests : IDisposable
         Assert.Equal(2, all.Count);
         Assert.Single(active);
         Assert.Equal(kb1.Slug, active[0].Slug);
+        Assert.True(active[0].ExposeViaIp);
 
         kb2.IsActive = true;
+        kb2.ExposeViaIp = true;
         kb2.ChunkCount = 15;
         await service.UpdateKnowledgeBaseAsync(kb2);
 
         var activeAfterUpdate = await service.GetKnowledgeBasesAsync(activeOnly: true);
         Assert.Equal(2, activeAfterUpdate.Count);
+        Assert.All(activeAfterUpdate, k => Assert.True(k.ExposeViaIp));
 
         await service.DeleteKnowledgeBaseAsync(kb1.Id);
         var remaining = await service.GetKnowledgeBasesAsync(activeOnly: false);
         Assert.Single(remaining);
         Assert.Equal(kb2.Id, remaining[0].Id);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_MigratesLegacySchemaWithoutExposeViaIpColumn()
+    {
+        await using (var conn = new SqliteConnection($"Data Source={_tempDbPath}"))
+        {
+            await conn.OpenAsync();
+            await using var cmd = new SqliteCommand("""
+                CREATE TABLE KnowledgeBases (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Name TEXT NOT NULL,
+                    Slug TEXT NOT NULL UNIQUE,
+                    DatabaseName TEXT NOT NULL UNIQUE,
+                    Description TEXT NOT NULL,
+                    IsActive INTEGER NOT NULL DEFAULT 1,
+                    ChunkCount INTEGER NOT NULL DEFAULT 0,
+                    CreatedAt TEXT NOT NULL,
+                    UpdatedAt TEXT NOT NULL
+                );
+                INSERT INTO KnowledgeBases (Name, Slug, DatabaseName, Description, IsActive, ChunkCount, CreatedAt, UpdatedAt)
+                VALUES ('Legacy KB', 'legacy-kb', 'kb_legacy', 'Old schema row', 1, 3, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+                """, conn);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var service = new SqliteRegistryService(_tempDbPath);
+        var list = await service.GetKnowledgeBasesAsync();
+        Assert.Single(list);
+        Assert.Equal("legacy-kb", list[0].Slug);
+        Assert.False(list[0].ExposeViaIp);
     }
 
     public void Dispose()

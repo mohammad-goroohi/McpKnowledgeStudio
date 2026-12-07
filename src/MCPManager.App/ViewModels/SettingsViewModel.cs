@@ -1,9 +1,11 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MCPManager.App.Services;
 using MCPManager.Core.Models;
 using MCPManager.Core.Services;
+using MCPManager.Core.Utilities;
 using Microsoft.Win32;
 using Wpf.Ui.Appearance;
 
@@ -37,6 +39,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _trustServerCertificate = true;
+
+    public ObservableCollection<NetworkAdapterIpInfo> NetworkAdapters { get; } = [];
+
+    [ObservableProperty]
+    private NetworkAdapterIpInfo? _selectedNetworkAdapter;
 
     [ObservableProperty]
     private int _mcpPort = 5150;
@@ -111,6 +118,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SqlPassword = s.SqlPassword;
         TrustServerCertificate = s.TrustServerCertificate;
         McpPort = s.McpPort;
+        PopulateNetworkAdapters(s.NetworkBindIp);
         AutoStartMcpServer = s.AutoStartMcpServer;
         MinimizeToTrayOnClose = s.MinimizeToTrayOnClose;
         DefaultTopK = s.DefaultTopK;
@@ -141,6 +149,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             SqlPassword = SqlPassword,
             TrustServerCertificate = TrustServerCertificate,
             McpPort = Math.Clamp(McpPort, 1024, 65535),
+            NetworkBindIp = SelectedNetworkAdapter?.IpAddress ?? string.Empty,
             AutoStartMcpServer = AutoStartMcpServer,
             MinimizeToTrayOnClose = MinimizeToTrayOnClose,
             DefaultTopK = Math.Clamp(DefaultTopK, 1, 20),
@@ -183,9 +192,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             var updated = BuildSettingsObject();
             await _coordinator.SaveSettingsAsync(updated);
 
-            if (_mcpHost.IsRunning && prev.McpPort != updated.McpPort)
+            if (_mcpHost.IsRunning &&
+                (prev.McpPort != updated.McpPort ||
+                 !string.Equals(prev.NetworkBindIp, updated.NetworkBindIp, StringComparison.OrdinalIgnoreCase)))
             {
-                await _mcpHost.StartAsync(updated.McpPort);
+                await _mcpHost.StartAsync(updated.McpPort, updated.NetworkBindIp);
             }
 
             RefreshModelStatus();
@@ -240,6 +251,43 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             CustomModelDirectory = dialog.FolderName;
             RefreshModelStatus();
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshNetworkAdapters()
+    {
+        var currentIp = SelectedNetworkAdapter?.IpAddress ?? string.Empty;
+        PopulateNetworkAdapters(currentIp);
+    }
+
+    private void PopulateNetworkAdapters(string? selectedIp)
+    {
+        NetworkAdapters.Clear();
+        var disabledOption = new NetworkAdapterIpInfo(string.Empty, "Localhost only (Network IP disabled)");
+        NetworkAdapters.Add(disabledOption);
+
+        foreach (var adapter in NetworkInterfaceHelper.GetAvailableIpv4Addresses())
+        {
+            NetworkAdapters.Add(adapter);
+        }
+
+        if (!string.IsNullOrWhiteSpace(selectedIp))
+        {
+            var match = NetworkAdapters.FirstOrDefault(a =>
+                string.Equals(a.IpAddress, selectedIp.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (match is null)
+            {
+                match = new NetworkAdapterIpInfo(selectedIp.Trim(), "Saved IP - currently offline");
+                NetworkAdapters.Add(match);
+            }
+
+            SelectedNetworkAdapter = match;
+        }
+        else
+        {
+            SelectedNetworkAdapter = disabledOption;
         }
     }
 

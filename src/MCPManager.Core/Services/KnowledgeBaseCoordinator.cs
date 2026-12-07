@@ -46,7 +46,8 @@ public sealed class KnowledgeBaseCoordinator
         IReadOnlyList<string> markdownContents,
         bool isActive = true,
         IProgress<(string Status, double Progress)>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool exposeViaIp = false)
     {
         if (string.IsNullOrWhiteSpace(displayName))
         {
@@ -104,6 +105,7 @@ public sealed class KnowledgeBaseCoordinator
             DatabaseName = databaseName,
             Description = description,
             IsActive = isActive,
+            ExposeViaIp = exposeViaIp,
             ChunkCount = totalCount
         };
 
@@ -154,6 +156,17 @@ public sealed class KnowledgeBaseCoordinator
         if (kb is null) return;
 
         kb.IsActive = isActive;
+        await _registry.UpdateKnowledgeBaseAsync(kb, ct);
+        KnowledgeBasesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task SetExposeViaIpAsync(long knowledgeBaseId, bool exposeViaIp, CancellationToken ct = default)
+    {
+        var all = await _registry.GetKnowledgeBasesAsync(false, ct);
+        var kb = all.FirstOrDefault(k => k.Id == knowledgeBaseId);
+        if (kb is null) return;
+
+        kb.ExposeViaIp = exposeViaIp;
         await _registry.UpdateKnowledgeBaseAsync(kb, ct);
         KnowledgeBasesChanged?.Invoke(this, EventArgs.Empty);
     }
