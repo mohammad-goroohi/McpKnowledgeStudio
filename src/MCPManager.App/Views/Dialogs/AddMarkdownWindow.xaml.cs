@@ -21,7 +21,11 @@ public partial class AddMarkdownWindow : FluentWindow
         _coordinator = coordinator;
         _kb = kb;
         InitializeComponent();
-        TargetKbText.Text = $"Target: {kb.Name} (SQL DB: {kb.DatabaseName})";
+        TargetKbText.Text = kb.IsVectorized
+            ? $"Target: {kb.Name} (SQL DB: {kb.DatabaseName})"
+            : $"Target: {kb.Name} (Local SQLite - Full .md)";
+        IngestButton.Content = kb.IsVectorized ? "Vectorize & Append" : "Save to SQLite";
+        UpdateSummary();
     }
 
     private void AddFiles_Click(object sender, RoutedEventArgs e)
@@ -89,9 +93,17 @@ public partial class AddMarkdownWindow : FluentWindow
 
     private void UpdateSummary()
     {
-        SummaryText.Text = _selectedPaths.Count == 0
-            ? "Select or drop .md files/folders to append descriptive vectors into this Knowledge Base."
-            : $"{_selectedPaths.Count} Markdown file(s) ready to vectorize and append.";
+        if (_selectedPaths.Count == 0)
+        {
+            SummaryText.Text = _kb.IsVectorized
+                ? "Select or drop .md files/folders to append descriptive vectors into this Knowledge Base."
+                : "Select or drop .md files/folders to store their full contents in local SQLite.";
+            return;
+        }
+
+        SummaryText.Text = _kb.IsVectorized
+            ? $"{_selectedPaths.Count} Markdown file(s) ready to vectorize and append."
+            : $"{_selectedPaths.Count} Markdown file(s) ready to save into local SQLite.";
     }
 
     private async void Ingest_Click(object sender, RoutedEventArgs e)

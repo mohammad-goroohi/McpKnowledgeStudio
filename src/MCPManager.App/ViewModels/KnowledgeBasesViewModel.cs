@@ -221,9 +221,12 @@ public sealed partial class KnowledgeBasesViewModel : ObservableObject
     private async Task ClearChunksAsync(KnowledgeBaseItemViewModel? item)
     {
         if (item is null) return;
+        var prompt = item.IsVectorized
+            ? $"Are you sure you want to delete all vectorized chunks from '{item.Name}' ({item.DatabaseName})?\nThe database itself will be kept empty."
+            : $"Are you sure you want to delete all stored Markdown documents from '{item.Name}'?\nThe knowledge base entry will be kept empty.";
         var confirm = MessageBox.Show(
-            $"Are you sure you want to delete all vectorized chunks from '{item.Name}' ({item.DatabaseName})?\nThe database itself will be kept empty.",
-            "Clear Knowledge Chunks",
+            prompt,
+            item.IsVectorized ? "Clear Knowledge Chunks" : "Clear Stored Documents",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
@@ -232,7 +235,9 @@ public sealed partial class KnowledgeBasesViewModel : ObservableObject
         try
         {
             await _coordinator.ClearChunksAsync(item.Id);
-            _ui.ShowSuccess("Cleared", $"All chunks removed from '{item.Name}'.");
+            _ui.ShowSuccess("Cleared", item.IsVectorized
+                ? $"All chunks removed from '{item.Name}'."
+                : $"All stored documents removed from '{item.Name}'.");
         }
         catch (Exception ex)
         {

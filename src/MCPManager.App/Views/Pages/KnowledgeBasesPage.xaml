@@ -154,10 +154,7 @@
                                                 Margin="10,0,0,0"
                                                 Background="{DynamicResource ControlFillColorSecondaryBrush}"
                                                 VerticalAlignment="Center">
-                                                <TextBlock FontSize="11.5" FontFamily="Consolas">
-                                                    <Run Text="DB: " />
-                                                    <Run Text="{Binding DatabaseName, Mode=OneWay}" />
-                                                </TextBlock>
+                                                <TextBlock FontSize="11.5" FontFamily="Consolas" Text="{Binding StorageBadgeText, Mode=OneWay}" />
                                             </Border>
                                             <Border
                                                 CornerRadius="4"
@@ -165,10 +162,7 @@
                                                 Margin="6,0,0,0"
                                                 Background="{DynamicResource ControlFillColorSecondaryBrush}"
                                                 VerticalAlignment="Center">
-                                                <TextBlock FontSize="11.5">
-                                                    <Run Text="{Binding ChunkCount, Mode=OneWay}" />
-                                                    <Run Text=" chunks" />
-                                                </TextBlock>
+                                                <TextBlock FontSize="11.5" Text="{Binding CountBadgeText, Mode=OneWay}" />
                                             </Border>
                                         </StackPanel>
 
@@ -279,7 +273,7 @@
                                         Command="{Binding DataContext.EditKnowledgeBaseCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                         CommandParameter="{Binding}" />
                                     <ui:Button
-                                        Content="Clear Chunks"
+                                        Content="{Binding ClearButtonText}"
                                         Icon="{ui:SymbolIcon Broom24}"
                                         Margin="0,0,8,4"
                                         Command="{Binding DataContext.ClearChunksCommand, RelativeSource={RelativeSource AncestorType=Page}}"

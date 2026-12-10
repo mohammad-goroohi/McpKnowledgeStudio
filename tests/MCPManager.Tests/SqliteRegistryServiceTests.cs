@@ -130,6 +130,65 @@ public class SqliteRegistryServiceTests : IDisposable
         Assert.Single(list);
         Assert.Equal("legacy-kb", list[0].Slug);
         Assert.False(list[0].ExposeViaIp);
+        Assert.True(list[0].IsVectorized);
+
+        // After migration, adding multiple non-vectorized KBs without DatabaseName must succeed.
+        var local1 = await service.AddKnowledgeBaseWithDocumentsAsync(
+            new KnowledgeBaseInfo { Name = "Local Rules 1", Slug = "local-rules-1", Description = "Rules" },
+            ["# Rule 1\nFull content 1"]);
+        var local2 = await service.AddKnowledgeBaseWithDocumentsAsync(
+            new KnowledgeBaseInfo { Name = "Local Rules 2", Slug = "local-rules-2", Description = "More rules" },
+            ["# Rule 2\nFull content 2"]);
+
+        Assert.False(local1.IsVectorized);
+        Assert.Equal(string.Empty, local1.DatabaseName);
+        Assert.False(local2.IsVectorized);
+        Assert.Equal(string.Empty, local2.DatabaseName);
+    }
+
+    [Fact]
+    public async Task LocalKnowledgeBase_DocumentsCrudAndCascadeDelete_Works()
+    {
+        var service = new SqliteRegistryService(_tempDbPath);
+
+        var kb1 = await service.AddKnowledgeBaseWithDocumentsAsync(
+            new KnowledgeBaseInfo
+            {
+                Name = "Coding Standards",
+                Slug = "coding-standards",
+                Description = "Full markdown rules",
+                IsActive = true
+            },
+            ["# Doc 1\nFirst markdown body", "# Doc 2\nSecond markdown body", "   "]);
+
+        var kb2 = await service.AddKnowledgeBaseWithDocumentsAsync(
+            new KnowledgeBaseInfo
+            {
+                Name = "Release Notes",
+                Slug = "release-notes",
+                Description = "Changelog",
+                IsActive = true
+            },
+            ["# v1.0\nInitial release"]);
+
+        Assert.Equal(2, kb1.ChunkCount);
+        Assert.Equal(1, kb2.ChunkCount);
+        Assert.False(kb1.IsVectorized);
+
+        var docs1 = await service.GetDocumentsAsync(kb1.Id);
+        Assert.Equal(2, docs1.Count);
+        Assert.Equal("# Doc 1\nFirst markdown body", docs1[0].Content);
+        Assert.Equal("# Doc 2\nSecond markdown body", docs1[1].Content);
+
+        int appended = await service.AddDocumentsAsync(kb1.Id, ["# Doc 3\nThird doc"]);
+        Assert.Equal(1, appended);
+        Assert.Equal(3, await service.GetDocumentCountAsync(kb1.Id));
+
+        await service.ClearDocumentsAsync(kb1.Id);
+        Assert.Equal(0, await service.GetDocumentCountAsync(kb1.Id));
+
+        await service.DeleteKnowledgeBaseAsync(kb2.Id);
+        Assert.Empty(await service.GetDocumentsAsync(kb2.Id));
     }
 
     public void Dispose()

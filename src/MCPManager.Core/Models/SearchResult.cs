@@ -18,6 +18,11 @@ public sealed class SearchResult
     public double Distance { get; set; }
 
     /// <summary>
+    /// True when this result is a full non-vectorized Markdown document stored in SQLite.
+    /// </summary>
+    public bool IsFullDocument { get; set; }
+
+    /// <summary>
     /// Normalized similarity score in [0, 1] for display convenience.
     /// </summary>
     public double SimilarityScore => Math.Clamp(1.0 - Distance, 0.0, 1.0);

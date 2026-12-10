@@ -68,7 +68,8 @@ public sealed partial class SearchViewModel : ObservableObject
         foreach (var kb in kbs)
         {
             var tag = kb.IsActive ? string.Empty : " [Disabled]";
-            ScopeOptions.Add(new SearchScopeOption(kb.Slug, $"{kb.Name} ({kb.DatabaseName}){tag}", false));
+            var sourceLabel = kb.IsVectorized ? kb.DatabaseName : "SQLite";
+            ScopeOptions.Add(new SearchScopeOption(kb.Slug, $"{kb.Name} ({sourceLabel}){tag}", false));
         }
 
         SelectedScope = ScopeOptions.FirstOrDefault(o => o.Key == previousKey) ?? ScopeOptions.FirstOrDefault();
@@ -86,7 +87,12 @@ public sealed partial class SearchViewModel : ObservableObject
     [RelayCommand]
     private async Task SearchAsync()
     {
-        if (string.IsNullOrWhiteSpace(QueryText))
+        var allKbs = await _coordinator.GetKnowledgeBasesAsync(activeOnly: false);
+        var selectedKb = SelectedScope is not null && !SelectedScope.IsAll
+            ? allKbs.FirstOrDefault(k => k.Slug.Equals(SelectedScope.Key, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        if ((selectedKb is null || selectedKb.IsVectorized) && string.IsNullOrWhiteSpace(QueryText))
         {
             _ui.ShowWarning("Empty Query", "Please type a search query first.");
             return;
@@ -94,7 +100,9 @@ public sealed partial class SearchViewModel : ObservableObject
 
         IsSearching = true;
         Results.Clear();
-        StatusMessage = "Generating query embedding & searching SQL Server 2026...";
+        StatusMessage = selectedKb is { IsVectorized: false }
+            ? "Loading full Markdown documents from local SQLite..."
+            : "Generating query embedding & searching SQL Server 2026...";
 
         try
         {

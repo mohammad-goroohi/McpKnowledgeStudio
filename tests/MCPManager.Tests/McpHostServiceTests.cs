@@ -14,6 +14,7 @@ public class McpHostServiceTests : IAsyncLifetime
     private readonly string _tempDbPath;
     private readonly SqliteRegistryService _registry;
     private readonly OnnxEmbeddingService _embedding;
+    private readonly KnowledgeBaseCoordinator _coordinator;
     private readonly McpHostService _host;
     private int _port;
 
@@ -23,8 +24,8 @@ public class McpHostServiceTests : IAsyncLifetime
         _registry = new SqliteRegistryService(_tempDbPath);
         _embedding = new OnnxEmbeddingService();
         var sqlVector = new SqlServerVectorService();
-        var coordinator = new KnowledgeBaseCoordinator(_registry, sqlVector, _embedding, new MarkdownChunker());
-        _host = new McpHostService(coordinator);
+        _coordinator = new KnowledgeBaseCoordinator(_registry, sqlVector, _embedding, new MarkdownChunker());
+        _host = new McpHostService(_coordinator);
     }
 
     public async Task InitializeAsync()
@@ -179,6 +180,73 @@ public class McpHostServiceTests : IAsyncLifetime
         var infoRes = await sharedClient.CallToolAsync("get_knowledge_base_info");
         var infoText = infoRes.Content.OfType<TextContentBlock>().First().Text;
         Assert.Contains("API Guide", infoText);
+    }
+
+    [Fact]
+    public async Task NonVectorizedSqliteKb_CreateAppendAndQueryViaMcp_ReturnsFullMarkdownDocuments()
+    {
+        var created = await _coordinator.CreateKnowledgeBaseAsync(
+            displayName: "Local Team Rules",
+            databaseName: string.Empty,
+            description: "Full markdown guidelines stored in SQLite",
+            markdownContents:
+            [
+                "# Architecture Rules\nAlways use clean layers.",
+                "# Naming Conventions\nUse PascalCase for public types."
+            ],
+            isActive: true,
+            exposeViaIp: false,
+            isVectorized: false);
+
+        Assert.False(created.IsVectorized);
+        Assert.Equal(string.Empty, created.DatabaseName);
+        Assert.Equal(2, created.ChunkCount);
+
+        int added = await _coordinator.AppendMarkdownContentAsync(
+            created.Id,
+            ["# Testing Rules\nWrite unit tests for services."]);
+        Assert.Equal(1, added);
+
+        // Query dedicated per-KB MCP endpoint
+        var perKbTransport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri($"http://localhost:{_port}/mcp/kb/{created.Slug}")
+        });
+        await using var perKbClient = await McpClient.CreateAsync(perKbTransport);
+
+        var infoRes = await perKbClient.CallToolAsync("get_knowledge_base_info");
+        var infoText = infoRes.Content.OfType<TextContentBlock>().First().Text;
+        Assert.Contains("Local Team Rules", infoText);
+        Assert.Contains("\"IsVectorized\": false", infoText);
+
+        var searchRes = await perKbClient.CallToolAsync(
+            "search_knowledge",
+            new Dictionary<string, object?> { ["query"] = "anything" });
+        var searchText = searchRes.Content.OfType<TextContentBlock>().First().Text;
+        Assert.Contains("Always use clean layers.", searchText);
+        Assert.Contains("Use PascalCase for public types.", searchText);
+        Assert.Contains("Write unit tests for services.", searchText);
+        Assert.Contains("Full SQLite Document", searchText);
+
+        // Query Master MCP endpoint search_knowledge_base
+        var masterTransport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri($"http://localhost:{_port}/mcp")
+        });
+        await using var masterClient = await McpClient.CreateAsync(masterTransport);
+        var masterRes = await masterClient.CallToolAsync(
+            "search_knowledge_base",
+            new Dictionary<string, object?>
+            {
+                ["kb_identifier"] = created.Slug,
+                ["query"] = "rules"
+            });
+        var masterText = masterRes.Content.OfType<TextContentBlock>().First().Text;
+        Assert.Contains("Always use clean layers.", masterText);
+        Assert.Contains("Write unit tests for services.", masterText);
+
+        // Cleanup so other tests seeing active KBs aren't affected if run in different order
+        await _coordinator.DeleteKnowledgeBaseAsync(created.Id, dropSqlDatabase: false);
     }
 
     private static int GetFreeTcpPort()

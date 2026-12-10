@@ -21,6 +21,29 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
     {
         _coordinator = coordinator;
         InitializeComponent();
+        UpdateVectorizeUiState();
+    }
+
+    private void VectorizeCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdateVectorizeUiState();
+    }
+
+    private void UpdateVectorizeUiState()
+    {
+        if (DatabaseNamePanel is null || StorageNoteText is null || CreateButton is null)
+        {
+            return;
+        }
+
+        bool isVectorized = VectorizeCheckBox.IsChecked == true;
+        DatabaseNamePanel.Visibility = isVectorized ? Visibility.Visible : Visibility.Collapsed;
+        CreateButton.Content = isVectorized ? "Create & Vectorize" : "Create";
+        StorageNoteText.Text = isVectorized
+            ? "Note: Only descriptive text chunks and 384-dim embeddings are stored in SQL Server 2026. File names and paths are not saved."
+            : "Note: Full Markdown (.md) contents will be stored directly in the local SQLite database without vectorization.";
+
+        UpdateFilesSummary();
     }
 
     private void DatabaseNameBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
@@ -128,6 +151,8 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
 
     private void UpdateFilesSummary()
     {
+        if (SelectedFilesSummaryText is null) return;
+
         if (_selectedPaths.Count == 0)
         {
             SelectedFilesSummaryText.Text = "No Markdown files selected yet. You can also drag and drop .md files or folders here.";
@@ -135,7 +160,10 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
         }
 
         long totalBytes = _selectedPaths.Sum(p => File.Exists(p) ? new FileInfo(p).Length : 0);
-        SelectedFilesSummaryText.Text = $"{_selectedPaths.Count} Markdown file(s) staged for vectorization ({totalBytes / 1024.0:F1} KB total).";
+        var modeText = VectorizeCheckBox.IsChecked == true
+            ? "staged for vectorization"
+            : "staged for local SQLite storage";
+        SelectedFilesSummaryText.Text = $"{_selectedPaths.Count} Markdown file(s) {modeText} ({totalBytes / 1024.0:F1} KB total).";
     }
 
     private async void Create_Click(object sender, RoutedEventArgs e)
@@ -143,7 +171,8 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
         ErrorText.Text = string.Empty;
 
         var displayName = DisplayNameBox.Text.Trim();
-        var dbName = DatabaseNameBox.Text.Trim();
+        var isVectorized = VectorizeCheckBox.IsChecked == true;
+        var dbName = isVectorized ? DatabaseNameBox.Text.Trim() : string.Empty;
         var description = DescriptionBox.Text.Trim();
 
         if (string.IsNullOrWhiteSpace(displayName))
@@ -152,11 +181,14 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
             return;
         }
 
-        var (validDb, dbErr) = SqlIdentifierHelper.ValidateDatabaseName(dbName);
-        if (!validDb)
+        if (isVectorized)
         {
-            ErrorText.Text = dbErr ?? "Invalid database name.";
-            return;
+            var (validDb, dbErr) = SqlIdentifierHelper.ValidateDatabaseName(dbName);
+            if (!validDb)
+            {
+                ErrorText.Text = dbErr ?? "Invalid database name.";
+                return;
+            }
         }
 
         if (_selectedPaths.Count == 0)
@@ -190,7 +222,8 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
                 IsActiveCheckBox.IsChecked == true,
                 progress,
                 _cts.Token,
-                ExposeViaIpCheckBox.IsChecked == true);
+                ExposeViaIpCheckBox.IsChecked == true,
+                isVectorized);
 
             DialogResult = true;
             Close();
@@ -226,6 +259,7 @@ public partial class NewKnowledgeBaseWindow : FluentWindow
     private void SetBusyState(bool busy)
     {
         DisplayNameBox.IsEnabled = !busy;
+        VectorizeCheckBox.IsEnabled = !busy;
         DatabaseNameBox.IsEnabled = !busy;
         DescriptionBox.IsEnabled = !busy;
         IsActiveCheckBox.IsEnabled = !busy;

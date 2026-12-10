@@ -39,9 +39,11 @@ public partial class KnowledgeBasesPage : Page
 
         if (dialog.ShowDialog() == true && dialog.CreatedKnowledgeBase is not null)
         {
-            _ui.ShowSuccess(
-                "Knowledge Base Created",
-                $"'{dialog.CreatedKnowledgeBase.Name}' ready with {dialog.CreatedKnowledgeBase.ChunkCount} chunks.");
+            var kb = dialog.CreatedKnowledgeBase;
+            var msg = kb.IsVectorized
+                ? $"'{kb.Name}' ready with {kb.ChunkCount} chunks."
+                : $"'{kb.Name}' ready with {kb.ChunkCount} full .md document(s) in SQLite.";
+            _ui.ShowSuccess("Knowledge Base Created", msg);
         }
     }
 
@@ -54,7 +56,10 @@ public partial class KnowledgeBasesPage : Page
 
         if (dialog.ShowDialog() == true)
         {
-            _ui.ShowSuccess("Content Added", $"Added {dialog.AddedChunksCount} vectorized chunks to '{item.Name}'.");
+            var msg = item.IsVectorized
+                ? $"Added {dialog.AddedChunksCount} vectorized chunks to '{item.Name}'."
+                : $"Saved {dialog.AddedChunksCount} full .md document(s) to '{item.Name}'.";
+            _ui.ShowSuccess("Content Added", msg);
         }
     }
 

@@ -32,18 +32,28 @@
                     PlaceholderText="e.g., Backend Architecture Docs"
                     Margin="0,0,0,14" />
 
-                <TextBlock Text="SQL Server Database Name" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <ui:TextBox
-                    x:Name="DatabaseNameBox"
-                    PlaceholderText="e.g., kb_backend_docs"
-                    TextChanged="DatabaseNameBox_TextChanged"
-                    Margin="0,0,0,4" />
-                <TextBlock
-                    x:Name="DbValidationText"
-                    FontSize="12"
-                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                    Text="Enter the exact SQL Server 2026 database name to create or reuse."
-                    Margin="0,0,0,14" />
+                <CheckBox
+                    x:Name="VectorizeCheckBox"
+                    IsChecked="False"
+                    Checked="VectorizeCheckBox_Changed"
+                    Unchecked="VectorizeCheckBox_Changed"
+                    Content="Vectorize &amp; store in SQL Server 2026"
+                    Margin="0,0,0,12" />
+
+                <StackPanel x:Name="DatabaseNamePanel" Visibility="Collapsed">
+                    <TextBlock Text="SQL Server Database Name" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <ui:TextBox
+                        x:Name="DatabaseNameBox"
+                        PlaceholderText="e.g., kb_backend_docs"
+                        TextChanged="DatabaseNameBox_TextChanged"
+                        Margin="0,0,0,4" />
+                    <TextBlock
+                        x:Name="DbValidationText"
+                        FontSize="12"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Text="Enter the exact SQL Server 2026 database name to create or reuse."
+                        Margin="0,0,0,14" />
+                </StackPanel>
 
                 <TextBlock Text="Description (used by AI agents to understand this KB's scope)" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <ui:TextBox
@@ -82,10 +92,12 @@
                             TextWrapping="Wrap"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <TextBlock
+                            x:Name="StorageNoteText"
                             Margin="0,6,0,0"
                             FontSize="11.5"
+                            TextWrapping="Wrap"
                             Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                            Text="Note: Only descriptive text chunks and 384-dim embeddings are stored in SQL Server 2026. File names and paths are not saved." />
+                            Text="Note: Full Markdown (.md) contents will be stored directly in the local SQLite database without vectorization." />
                     </StackPanel>
                 </Border>
 
@@ -128,7 +140,7 @@
                     Margin="0,0,12,0" />
 
                 <ui:Button Grid.Column="1" Content="Cancel" Click="Cancel_Click" Margin="0,0,10,0" IsEnabled="True" x:Name="CancelButton" />
-                <ui:Button Grid.Column="2" Content="Create &amp; Vectorize" Appearance="Primary" Click="Create_Click" x:Name="CreateButton" />
+                <ui:Button Grid.Column="2" Content="Create" Appearance="Primary" Click="Create_Click" x:Name="CreateButton" />
             </Grid>
         </Border>
     </Grid>

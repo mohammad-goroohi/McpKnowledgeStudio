@@ -17,6 +17,10 @@ public sealed partial class KnowledgeBaseItemViewModel : ObservableObject
     public string Name => Model.Name;
     public string Slug => Model.Slug;
     public string DatabaseName => Model.DatabaseName;
+    public bool IsVectorized => Model.IsVectorized;
+    public string StorageBadgeText => Model.IsVectorized ? $"DB: {Model.DatabaseName}" : "SQLite (Full .md)";
+    public string CountBadgeText => Model.IsVectorized ? $"{Model.ChunkCount} chunks" : $"{Model.ChunkCount} docs";
+    public string ClearButtonText => Model.IsVectorized ? "Clear Chunks" : "Clear Docs";
     public string Description => string.IsNullOrWhiteSpace(Model.Description) ? "No description provided." : Model.Description;
     public int ChunkCount => Model.ChunkCount;
     public string CreatedAtText => Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");

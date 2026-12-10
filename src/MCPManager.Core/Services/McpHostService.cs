@@ -227,6 +227,7 @@ public sealed class McpHostService : IAsyncDisposable
                         k.Name,
                         k.Slug,
                         k.Description,
+                        k.IsVectorized,
                         k.ChunkCount,
                         k.ExposeViaIp,
                         url = k.GetPerKbMcpUrl(port),
@@ -343,9 +344,13 @@ public sealed class McpHostService : IAsyncDisposable
                 {
                     Name = "search_knowledge",
                     Title = $"Search {kb.Name}",
-                    Description = string.IsNullOrWhiteSpace(kb.Description)
-                        ? $"Semantic vector search inside the '{kb.Name}' knowledge base."
-                        : $"Semantic vector search inside '{kb.Name}'. Scope: {kb.Description}",
+                    Description = kb.IsVectorized
+                        ? (string.IsNullOrWhiteSpace(kb.Description)
+                            ? $"Semantic vector search inside the '{kb.Name}' knowledge base."
+                            : $"Semantic vector search inside '{kb.Name}'. Scope: {kb.Description}")
+                        : (string.IsNullOrWhiteSpace(kb.Description)
+                            ? $"Returns the full Markdown documents stored locally in the '{kb.Name}' knowledge base."
+                            : $"Returns the full Markdown documents stored locally in '{kb.Name}'. Scope: {kb.Description}"),
                     InputSchema = SearchQueryOnlySchema
                 }
             ];
@@ -469,6 +474,7 @@ public sealed class McpHostService : IAsyncDisposable
                     kb.Name,
                     kb.Slug,
                     kb.Description,
+                    kb.IsVectorized,
                     kb.ChunkCount,
                     kb.IsActive
                 }, new JsonSerializerOptions { WriteIndented = true });
@@ -478,15 +484,16 @@ public sealed class McpHostService : IAsyncDisposable
 
             case "search_knowledge":
             {
-                var query = GetStringArg(args, "query");
-                if (string.IsNullOrWhiteSpace(query))
+                var query = GetStringArg(args, "query") ?? string.Empty;
+                if (kb.IsVectorized && string.IsNullOrWhiteSpace(query))
                 {
                     return (CreateErrorResult("Missing required argument 'query'."), "Missing query");
                 }
 
                 int topK = GetIntArg(args, "top_k", await GetDefaultTopKAsync(ct));
                 var hits = await _coordinator.SearchKnowledgeBaseAsync(kb.Slug, query, topK, requireActive: true, ct);
-                return (CreateTextResult(FormatSearchResults(query, hits)), $"Query: \"{Truncate(query, 60)}\" -> {hits.Count} hits");
+                var label = kb.IsVectorized ? $"Query: \"{Truncate(query, 60)}\"" : "Full SQLite docs";
+                return (CreateTextResult(FormatSearchResults(query, hits)), $"{label} -> {hits.Count} hits");
             }
 
             default:
@@ -509,6 +516,7 @@ public sealed class McpHostService : IAsyncDisposable
                     k.Name,
                     k.Slug,
                     k.Description,
+                    k.IsVectorized,
                     k.ChunkCount
                 });
                 var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
@@ -567,7 +575,10 @@ public sealed class McpHostService : IAsyncDisposable
         for (int i = 0; i < results.Count; i++)
         {
             var r = results[i];
-            sb.AppendLine($"--- Result #{i + 1} | Knowledge Base: {r.KnowledgeBaseName} ({r.KnowledgeBaseSlug}) | Similarity: {r.SimilarityScore:P1} ---");
+            var scoreLabel = r.IsFullDocument
+                ? "Full SQLite Document"
+                : $"Similarity: {r.SimilarityScore:P1}";
+            sb.AppendLine($"--- Result #{i + 1} | Knowledge Base: {r.KnowledgeBaseName} ({r.KnowledgeBaseSlug}) | {scoreLabel} ---");
             if (!string.IsNullOrWhiteSpace(r.SectionContext))
             {
                 sb.AppendLine($"Section: {r.SectionContext}");

@@ -27,6 +27,7 @@
                 IsChecked="False"
                 Content="Also DROP the SQL Server 2026 database permanently" />
             <TextBlock
+                x:Name="DropDatabaseHintText"
                 Margin="24,6,0,0"
                 FontSize="12"
                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"
